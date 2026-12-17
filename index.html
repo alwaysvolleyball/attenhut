@@ -83,6 +83,11 @@
         <option>Practice</option><option>S&amp;A</option><option>Tournament</option><option>Other</option>
       </select></div>
     </div>
+    <div class="row" style="margin-top:8px">
+      <div><label for="dMonth">Month</label><select id="dMonth"></select></div>
+      <div style="flex:0.6"><label for="dDay">Day</label><select id="dDay"></select></div>
+      <div style="flex:0.8"><label for="dYear">Year</label><select id="dYear"></select></div>
+    </div>
     <div style="margin-top:10px"><label for="group">Group</label><select id="group"></select></div>
     <div class="links">
       <button id="btnNew">+ New group</button>
@@ -278,7 +283,30 @@
     });
   };
 
-  $('date').onchange = loadAttendance;
+  // Month / Day / Year dropdowns, kept in step with the typed date
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function pad(n) { return String(n).padStart(2, '0'); }
+  $('dMonth').innerHTML = MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('');
+  var yrs = []; for (var y = 2020; y <= 2050; y++) yrs.push('<option>' + y + '</option>');
+  $('dYear').innerHTML = yrs.join('');
+  function fillDays(keep) {
+    var n = new Date(+$('dYear').value, +$('dMonth').value, 0).getDate(), o = [];
+    for (var d = 1; d <= n; d++) o.push('<option>' + d + '</option>');
+    $('dDay').innerHTML = o.join('');
+    $('dDay').value = Math.min(keep || 1, n);
+  }
+  function datesFromInput() {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('date').value);
+    if (!m || +m[1] < 2020 || +m[1] > 2050) return;
+    $('dYear').value = +m[1]; $('dMonth').value = +m[2]; fillDays(+m[3]);
+  }
+  function inputFromDates() {
+    fillDays(+$('dDay').value);
+    $('date').value = $('dYear').value + '-' + pad($('dMonth').value) + '-' + pad($('dDay').value);
+    loadAttendance();
+  }
+  ['dMonth', 'dDay', 'dYear'].forEach(function (id) { $(id).onchange = inputFromDates; });
+  $('date').onchange = function () { datesFromInput(); loadAttendance(); };
   $('group').onchange = loadAttendance;
   $('stype').onchange = function () { try { localStorage.setItem('lastType', $('stype').value); } catch (e) {} loadAttendance(); };
   try { if (localStorage.getItem('lastType')) $('stype').value = localStorage.getItem('lastType'); } catch (e) {}
@@ -318,6 +346,7 @@
   }
 
   $('date').value = todayLocal();
+  datesFromInput();
   if (API) start(); else showSetup(true);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
