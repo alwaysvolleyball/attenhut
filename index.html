@@ -29,15 +29,15 @@
   button.danger { color:var(--no); border-color:var(--no); }
   button:disabled { opacity:.5; cursor:default; }
   .links { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
-  .person { border-top:1px solid var(--line); padding:10px 0; }
+  .person { border-top:1px solid var(--line); padding:7px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:10px; }
   .person:first-child { border-top:none; }
-  .pname { font-weight:600; margin-bottom:6px; }
+  .pname { font-weight:600; overflow-wrap:anywhere; }
   .choices { display:flex; gap:6px; }
-  .choices button { flex:1; font-weight:600; }
+  .choices button { width:60px; padding:8px 0; font-weight:600; font-size:14px; }
   .choices button.on.Yes { background:var(--yes); border-color:var(--yes); color:#fff; }
   .choices button.on.No { background:var(--no); border-color:var(--no); color:#fff; }
   .choices button.on.Late { background:var(--late); border-color:var(--late); color:#fff; }
-  .notes { margin-top:6px; display:none; }
+  .notes { margin-top:6px; display:none; grid-column:1 / -1; }
   .notes.show { display:block; }
   .summary { font-size:14px; color:var(--mute); margin:4px 0 10px; }
   .banner { font-size:14px; background:#e8f0fe; color:#174ea6; padding:8px 10px; border-radius:8px; margin-bottom:10px; display:none; }
