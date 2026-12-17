@@ -1,4 +1,4 @@
-# Attenhut
+# AttenHut
 
 Session attendance tracker, live at https://alwaysvolleyball.github.io/attenhut/
 

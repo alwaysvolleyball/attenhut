@@ -1,6 +1,6 @@
 {
-  "name": "Attendance",
-  "short_name": "Attendance",
+  "name": "AttenHut",
+  "short_name": "AttenHut",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
