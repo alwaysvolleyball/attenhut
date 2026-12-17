@@ -9,6 +9,23 @@
 
 var GROUPS_SHEET = 'Groups';
 var ATTENDANCE_SHEET = 'Attendance';
+var DEFAULT_GROUP = 'U14 Girls';
+var DEFAULT_ROSTER = [
+  'Dalilah Carlsonsosa',
+  'Olivia Severson',
+  'Celine Xue',
+  'Leilah Birth',
+  'Maya Tam',
+  'Abby Dennis',
+  'Peyton Hystek',
+  'Juliette Lafleur',
+  'Ella Tchoi',
+  'Ghalla Albaloo',
+  'Pearl Monds',
+  'Raha Afshar',
+  'Wakana Yoshihi',
+  'Olivia da Luz'
+];
 
 /** The phone app talks to this script. Reads use GET, changes use POST. */
 function doGet(e) {
@@ -50,6 +67,9 @@ function setup() {
     g.appendRow(['Group', 'Name']);
     g.setFrozenRows(1);
     g.getRange('1:1').setFontWeight('bold');
+    // Start with the default team so the app is ready to use.
+    g.getRange(2, 1, DEFAULT_ROSTER.length, 2)
+      .setValues(DEFAULT_ROSTER.map(function (n) { return [DEFAULT_GROUP, n]; }));
   }
   var a = ss.getSheetByName(ATTENDANCE_SHEET);
   if (!a) {
