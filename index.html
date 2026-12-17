@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attendance</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<style>
+  :root { --yes:#1e8e3e; --no:#d93025; --late:#f29900; --ink:#202124; --mute:#5f6368; --line:#dadce0; --brand:#1a73e8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#f6f8fa; }
+  header { background:var(--brand); color:#fff; padding:14px 16px; font-size:20px; font-weight:600; }
+  main { max-width:640px; margin:0 auto; padding:12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  label { display:block; font-size:13px; color:var(--mute); margin-bottom:4px; }
+  input, select, textarea { width:100%; font-size:16px; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { min-height:160px; font-family:inherit; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  button { font-size:15px; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+  button.danger { color:var(--no); border-color:var(--no); }
+  button:disabled { opacity:.5; cursor:default; }
+  .links { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .person { border-top:1px solid var(--line); padding:10px 0; }
+  .person:first-child { border-top:none; }
+  .pname { font-weight:600; margin-bottom:6px; }
+  .choices { display:flex; gap:6px; }
+  .choices button { flex:1; font-weight:600; }
+  .choices button.on.Yes { background:var(--yes); border-color:var(--yes); color:#fff; }
+  .choices button.on.No { background:var(--no); border-color:var(--no); color:#fff; }
+  .choices button.on.Late { background:var(--late); border-color:var(--late); color:#fff; }
+  .notes { margin-top:6px; display:none; }
+  .notes.show { display:block; }
+  .summary { font-size:14px; color:var(--mute); margin:4px 0 10px; }
+  .banner { font-size:14px; background:#e8f0fe; color:#174ea6; padding:8px 10px; border-radius:8px; margin-bottom:10px; display:none; }
+  .empty { color:var(--mute); text-align:center; padding:20px 0; }
+  .submitbar { position:sticky; bottom:0; padding:10px 0; background:linear-gradient(transparent, #f6f8fa 30%); }
+  .submitbar button { width:100%; padding:14px; font-size:17px; }
+  #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#323232; color:#fff; padding:10px 16px; border-radius:8px; display:none; z-index:10; max-width:90%; }
+  .hidden { display:none !important; }
+  header { display:flex; justify-content:space-between; align-items:center; padding-top:calc(14px + env(safe-area-inset-top)); }
+  header button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); font-size:14px; padding:6px 10px; }
+  ol { padding-left:20px; margin:8px 0; } ol li { margin:8px 0; line-height:1.4; }
+  .ok { color:var(--yes); font-weight:600; }
+</style>
+</head>
+<body>
+<header><span>Attendance</span><button id="btnSettings">Settings</button></header>
+<main>
+
+  <!-- One-time setup -->
+  <div class="card hidden" id="setup">
+    <h3 style="margin:0 0 6px">Connect your Google Sheet</h3>
+    <div style="font-size:14px;color:var(--mute)">One time only. Do this on a computer.</div>
+    <ol>
+      <li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to make a new Google Sheet. Name it "Attendance".</li>
+      <li>In the Sheet, click <b>Extensions → Apps Script</b>.</li>
+      <li>Click this button: <button class="primary" id="btnCopyCode">Copy Sheet code</button> <span id="copied" class="ok"></span><br>
+          Then in Apps Script, click in the code area, press <b>Ctrl+A</b>, then <b>Ctrl+V</b>, then click <b>💾 Save</b>.</li>
+      <li>Click <b>Deploy → New deployment</b>. Click the gear ⚙ → <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>. Click <b>Deploy</b>.</li>
+      <li>Click <b>Authorize access</b>, pick your account. If it says "Google hasn't verified this app", click <b>Advanced → Go to … (unsafe) → Allow</b>. (It's your own script.)</li>
+      <li>Copy the <b>Web app URL</b> it shows and paste it here:</li>
+    </ol>
+    <input id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    <div class="links"><button class="primary" id="btnConnect">Connect</button><button id="btnCloseSetup">Close</button></div>
+    <div style="font-size:13px;color:var(--mute);margin-top:10px">On your phone, open this page and paste the same URL. Then add it to your home screen: iPhone: Share → Add to Home Screen. Android: ⋮ → Add to Home screen / Install app.</div>
+  </div>
+
+  <!-- Pick date + group -->
+  <div id="appUI">
+  <div class="card">
+    <div class="row">
+      <div><label for="date">Session date</label><input type="date" id="date"></div>
+      <div><label for="group">Group</label><select id="group"></select></div>
+    </div>
+    <div class="links">
+      <button id="btnNew">+ New group</button>
+      <button id="btnEdit">Edit this group</button>
+    </div>
+  </div>
+
+  <!-- Group editor -->
+  <div class="card hidden" id="editor">
+    <label for="gname">Group name</label>
+    <input id="gname" placeholder="e.g. U14 Girls">
+    <label for="gnames" style="margin-top:10px">Names (one per line)</label>
+    <textarea id="gnames" placeholder="Alex Smith&#10;Jordan Lee"></textarea>
+    <div class="links">
+      <button class="primary" id="btnSaveGroup">Save group</button>
+      <button id="btnCancel">Cancel</button>
+      <button class="danger" id="btnDelete">Delete group</button>
+    </div>
+  </div>
+
+  <!-- Attendance list -->
+  <div class="card" id="listCard">
+    <div class="banner" id="banner">Attendance was already saved for this date. Submitting again will update it.</div>
+    <div class="row" style="align-items:center">
+      <div class="summary" id="summary"></div>
+      <div style="flex:0 0 auto"><button id="btnAllYes">Mark everyone Yes</button></div>
+    </div>
+    <div id="list"><div class="empty">Loading…</div></div>
+  </div>
+
+  <div class="submitbar"><button class="primary" id="btnSubmit">Submit attendance</button></div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+  var groups = {};          // { group: [names] }
+  var marks = {};           // { name: {status, notes} }
+  var editingOld = null;    // group name being edited (null = new)
+  var $ = function (id) { return document.getElementById(id); };
+
+  function todayLocal() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 4000);
+  }
+  var API = localStorage.getItem('apiUrl') || '';
+  var argNames = {
+    getGroups: [], getAttendance: ['date', 'group'], saveGroup: ['group', 'names', 'oldName'],
+    deleteGroup: ['group'], submit: ['date', 'group', 'records'], ping: []
+  };
+  var fnMap = { submitAttendance: 'submit' };
+  function call(fn, args, ok) {
+    var action = fnMap[fn] || fn, p = { action: action };
+    (argNames[action] || []).forEach(function (k, i) { p[k] = args[i]; });
+    var req = (action === 'getGroups' || action === 'getAttendance' || action === 'ping')
+      ? fetch(API + '?' + new URLSearchParams(p).toString())
+      : fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) });
+    return req.then(function (r) { return r.json(); })
+      .then(function (res) { if (!res.ok) throw new Error(res.error); ok(res.data); })
+      .catch(function (e) {
+        var msg = (e && e.message) || String(e);
+        if (/Failed to fetch|NetworkError|JSON|Load failed/i.test(msg)) msg = "Couldn't reach your Google Sheet. Check your internet, or the URL in Settings.";
+        toast('Error: ' + msg); setBusy(false);
+      });
+  }
+  function setBusy(b) { ['btnSubmit', 'btnSaveGroup', 'btnDelete'].forEach(function (id) { $(id).disabled = b; }); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function fillGroups(select) {
+    localStorage.setItem('groups', JSON.stringify(groups));
+    var names = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b); });
+    var sel = $('group');
+    var keep = select || sel.value || localStorage.getItem('lastGroup');
+    sel.innerHTML = names.length ? names.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('')
+                                 : '<option value="">(no groups yet)</option>';
+    if (keep && groups[keep]) sel.value = keep;
+    $('btnEdit').disabled = !names.length;
+  }
+
+  function loadAttendance() {
+    var g = $('group').value, d = $('date').value;
+    marks = {}; $('banner').style.display = 'none';
+    if (!g) { render(); return; }
+    localStorage.setItem('lastGroup', g);
+    $('list').innerHTML = '<div class="empty">Loading…</div>';
+    call('getAttendance', [d, g], function (saved) {
+      marks = saved || {};
+      $('banner').style.display = Object.keys(marks).length ? 'block' : 'none';
+      render();
+    });
+  }
+
+  function render() {
+    var g = $('group').value, people = groups[g] || [];
+    if (!g) { $('list').innerHTML = '<div class="empty">Create a group to get started.</div>'; updateSummary(); return; }
+    if (!people.length) { $('list').innerHTML = '<div class="empty">This group has no names yet. Tap "Edit this group".</div>'; updateSummary(); return; }
+    $('list').innerHTML = people.map(function (n, i) {
+      var m = marks[n] || {};
+      var showNotes = m.status === 'No' || m.status === 'Late';
+      return '<div class="person" data-i="' + i + '">' +
+        '<div class="pname">' + esc(n) + '</div>' +
+        '<div class="choices">' + ['Yes', 'No', 'Late'].map(function (s) {
+          return '<button class="' + s + (m.status === s ? ' on' : '') + '" data-s="' + s + '">' + s + '</button>';
+        }).join('') + '</div>' +
+        '<input class="notes' + (showNotes ? ' show' : '') + '" placeholder="Notes (reason, time arrived…)" value="' + esc(m.notes || '') + '">' +
+        '</div>';
+    }).join('');
+    updateSummary();
+  }
+
+  function updateSummary() {
+    var people = groups[$('group').value] || [];
+    var c = { Yes: 0, No: 0, Late: 0 };
+    people.forEach(function (n) { if (marks[n] && c[marks[n].status] !== undefined) c[marks[n].status]++; });
+    var unmarked = people.length - c.Yes - c.No - c.Late;
+    $('summary').textContent = people.length ? (c.Yes + ' yes · ' + c.No + ' no · ' + c.Late + ' late' + (unmarked ? ' · ' + unmarked + ' not marked' : '')) : '';
+  }
+
+  // Tap Yes / No / Late
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-s]'); if (!b) return;
+    var row = b.closest('.person'), name = groups[$('group').value][+row.dataset.i];
+    var s = b.dataset.s, m = marks[name] || (marks[name] = { status: '', notes: '' });
+    m.status = (m.status === s) ? '' : s;          // tap again to clear
+    row.querySelectorAll('.choices button').forEach(function (x) { x.classList.toggle('on', x.dataset.s === m.status); });
+    var notes = row.querySelector('.notes');
+    var show = m.status === 'No' || m.status === 'Late';
+    notes.classList.toggle('show', show);
+    if (show && !notes.value) notes.focus();
+    updateSummary();
+  });
+  $('list').addEventListener('input', function (e) {
+    if (!e.target.classList.contains('notes')) return;
+    var name = groups[$('group').value][+e.target.closest('.person').dataset.i];
+    (marks[name] || (marks[name] = { status: '', notes: '' })).notes = e.target.value;
+  });
+
+  $('btnAllYes').onclick = function () {
+    (groups[$('group').value] || []).forEach(function (n) { if (!marks[n] || !marks[n].status) marks[n] = { status: 'Yes', notes: '' }; });
+    render();
+  };
+
+  $('btnSubmit').onclick = function () {
+    var g = $('group').value, d = $('date').value, people = groups[g] || [];
+    if (!d) return toast('Pick a date.');
+    if (!g) return toast('Pick a group.');
+    var records = people.filter(function (n) { return marks[n] && marks[n].status; })
+      .map(function (n) { return { name: n, status: marks[n].status, notes: marks[n].notes || '' }; });
+    if (!records.length) return toast('Mark at least one person first.');
+    var unmarked = people.length - records.length;
+    if (unmarked && !confirm(unmarked + ' name(s) are not marked and will be left out. Submit anyway?')) return;
+    setBusy(true);
+    call('submitAttendance', [d, g, records], function (r) {
+      setBusy(false);
+      $('banner').style.display = 'block';
+      toast('Saved ' + r.saved + ' for ' + g + ' on ' + d + ' ✓');
+    });
+  };
+
+  // Group editor
+  function openEditor(isNew) {
+    editingOld = isNew ? null : $('group').value;
+    $('gname').value = isNew ? '' : editingOld;
+    $('gnames').value = isNew ? '' : (groups[editingOld] || []).join('\n');
+    $('btnDelete').style.display = isNew ? 'none' : '';
+    $('editor').classList.remove('hidden');
+    $('gname').focus();
+  }
+  $('btnNew').onclick = function () { openEditor(true); };
+  $('btnEdit').onclick = function () { if ($('group').value) openEditor(false); };
+  $('btnCancel').onclick = function () { $('editor').classList.add('hidden'); };
+  $('btnSaveGroup').onclick = function () {
+    var name = $('gname').value.trim();
+    if (!name) return toast('Give the group a name.');
+    if (editingOld !== name && groups[name] && !confirm('A group called "' + name + '" already exists. Replace its names?')) return;
+    var names = $('gnames').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    setBusy(true);
+    call('saveGroup', [name, names, editingOld], function (g) {
+      setBusy(false); groups = g; fillGroups(name);
+      $('editor').classList.add('hidden'); toast('Group saved ✓'); loadAttendance();
+    });
+  };
+  $('btnDelete').onclick = function () {
+    if (!editingOld || !confirm('Delete the group "' + editingOld + '"? Past attendance stays in the sheet.')) return;
+    setBusy(true);
+    call('deleteGroup', [editingOld], function (g) {
+      setBusy(false); groups = g; fillGroups();
+      $('editor').classList.add('hidden'); toast('Group deleted'); loadAttendance();
+    });
+  };
+
+  $('date').onchange = loadAttendance;
+  $('group').onchange = loadAttendance;
+
+  // Setup / settings
+  function showSetup(on) {
+    $('setup').classList.toggle('hidden', !on);
+    $('appUI').classList.toggle('hidden', on);
+    $('btnCloseSetup').classList.toggle('hidden', !API);
+    $('apiUrl').value = API;
+  }
+  $('btnSettings').onclick = function () { showSetup(true); };
+  $('btnCloseSetup').onclick = function () { showSetup(false); };
+  $('btnCopyCode').onclick = function () {
+    fetch('Code.gs').then(function (r) { return r.text(); }).then(function (code) {
+      return navigator.clipboard.writeText(code);
+    }).then(function () { $('copied').textContent = 'Copied ✓'; })
+      .catch(function () { window.open('Code.gs', '_blank'); });
+  };
+  $('btnConnect').onclick = function () {
+    var url = $('apiUrl').value.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(url)) return toast('That should be the Web app URL ending in /exec.');
+    API = url;
+    $('btnConnect').disabled = true;
+    call('ping', [], function () {
+      $('btnConnect').disabled = false;
+      localStorage.setItem('apiUrl', url);
+      toast('Connected to your Sheet ✓');
+      showSetup(false); start();
+    }).then(function () { $('btnConnect').disabled = false; });
+  };
+
+  function start() {
+    var cached = localStorage.getItem('groups');
+    if (cached) { try { groups = JSON.parse(cached); fillGroups(); } catch (e) {} }
+    call('getGroups', [], function (g) { groups = g || {}; fillGroups(); loadAttendance(); });
+  }
+
+  $('date').value = todayLocal();
+  if (API) start(); else showSetup(true);
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
