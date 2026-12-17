@@ -79,8 +79,11 @@
   <div class="card">
     <div class="row">
       <div><label for="date">Session date</label><input type="date" id="date"></div>
-      <div><label for="group">Group</label><select id="group"></select></div>
+      <div><label for="stype">Session type</label><select id="stype">
+        <option>Practice</option><option>S&amp;A</option><option>Tournament</option><option>Other</option>
+      </select></div>
     </div>
+    <div style="margin-top:10px"><label for="group">Group</label><select id="group"></select></div>
     <div class="links">
       <button id="btnNew">+ New group</button>
       <button id="btnEdit">Edit this group</button>
@@ -102,7 +105,7 @@
 
   <!-- Attendance list -->
   <div class="card" id="listCard">
-    <div class="banner" id="banner">Attendance was already saved for this date. Submitting again will update it.</div>
+    <div class="banner" id="banner">Attendance was already saved for this session. Submitting again will update it.</div>
     <div class="row" style="align-items:center">
       <div class="summary" id="summary"></div>
       <div style="flex:0 0 auto"><button id="btnAllYes">Mark everyone Yes</button></div>
@@ -131,8 +134,8 @@
   }
   var API = localStorage.getItem('apiUrl') || '';
   var argNames = {
-    getGroups: [], getAttendance: ['date', 'group'], saveGroup: ['group', 'names', 'oldName'],
-    deleteGroup: ['group'], submit: ['date', 'group', 'records'], ping: []
+    getGroups: [], getAttendance: ['date', 'group', 'type'], saveGroup: ['group', 'names', 'oldName'],
+    deleteGroup: ['group'], submit: ['date', 'group', 'records', 'type'], ping: []
   };
   var fnMap = { submitAttendance: 'submit' };
   function call(fn, args, ok) {
@@ -169,7 +172,7 @@
     if (!g) { render(); return; }
     localStorage.setItem('lastGroup', g);
     $('list').innerHTML = '<div class="empty">Loading…</div>';
-    call('getAttendance', [d, g], function (saved) {
+    call('getAttendance', [d, g, $('stype').value], function (saved) {
       marks = saved || {};
       $('banner').style.display = Object.keys(marks).length ? 'block' : 'none';
       render();
@@ -236,10 +239,10 @@
     var unmarked = people.length - records.length;
     if (unmarked && !confirm(unmarked + ' name(s) are not marked and will be left out. Submit anyway?')) return;
     setBusy(true);
-    call('submitAttendance', [d, g, records], function (r) {
+    call('submitAttendance', [d, g, records, $('stype').value], function (r) {
       setBusy(false);
       $('banner').style.display = 'block';
-      toast('Saved ' + r.saved + ' for ' + g + ' on ' + d + ' ✓');
+      toast('Saved ' + r.saved + ' for ' + g + ' (' + $('stype').value + ') on ' + d + ' ✓');
     });
   };
 
@@ -277,6 +280,8 @@
 
   $('date').onchange = loadAttendance;
   $('group').onchange = loadAttendance;
+  $('stype').onchange = function () { try { localStorage.setItem('lastType', $('stype').value); } catch (e) {} loadAttendance(); };
+  try { if (localStorage.getItem('lastType')) $('stype').value = localStorage.getItem('lastType'); } catch (e) {}
 
   // Setup / settings
   function showSetup(on) {

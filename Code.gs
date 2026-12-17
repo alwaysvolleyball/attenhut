@@ -4,7 +4,7 @@
  * (Execute as: Me, Who has access: Anyone).
  * Data lives in the Google Sheet this script is attached to:
  *   "Groups"     : Group | Name             (your saved rosters)
- *   "Attendance" : Saved At | Session Date | Group | Name | Status | Notes | Saved By
+ *   "Attendance" : Saved At | Session Date | Session Type | Group | Name | Status | Notes | Saved By
  */
 
 var GROUPS_SHEET = 'Groups';
@@ -26,10 +26,10 @@ function handle_(p) {
   try {
     switch (p.action) {
       case 'getGroups':     result = getGroups(); break;
-      case 'getAttendance': result = getAttendance(p.date, p.group); break;
+      case 'getAttendance': result = getAttendance(p.date, p.group, p.type); break;
       case 'saveGroup':     result = saveGroup(p.group, p.names, p.oldName); break;
       case 'deleteGroup':   result = deleteGroup(p.group); break;
-      case 'submit':        result = submitAttendance(p.date, p.group, p.records); break;
+      case 'submit':        result = submitAttendance(p.date, p.group, p.records, p.type); break;
       case 'ping':          setup(); result = 'ok'; break;
       default: throw new Error('Unknown action');
     }
@@ -54,10 +54,14 @@ function setup() {
   var a = ss.getSheetByName(ATTENDANCE_SHEET);
   if (!a) {
     a = ss.insertSheet(ATTENDANCE_SHEET);
-    a.appendRow(['Saved At', 'Session Date', 'Group', 'Name', 'Status', 'Notes', 'Saved By']);
+    a.appendRow(['Saved At', 'Session Date', 'Session Type', 'Group', 'Name', 'Status', 'Notes', 'Saved By']);
     a.setFrozenRows(1);
     a.getRange('1:1').setFontWeight('bold');
     a.getRange('B:B').setNumberFormat('@'); // keep dates as plain yyyy-MM-dd text
+  } else if (clean_(a.getRange(1, 3).getValue()) !== 'Session Type') {
+    // Sheet made by the first version: add the Session Type column.
+    a.insertColumnAfter(2);
+    a.getRange(1, 3).setValue('Session Type').setFontWeight('bold');
   }
   return true;
 }
@@ -145,27 +149,32 @@ function removeGroupRows_(groupName) {
 }
 
 /** Returns saved attendance for a date + group: { "Name": {status, notes} } */
-function getAttendance(dateStr, groupName) {
+var SESSION_TYPES = ['Practice', 'S&A', 'Tournament', 'Other'];
+
+function getAttendance(dateStr, groupName, type) {
+  type = clean_(type);
   var sh = sheet_(ATTENDANCE_SHEET);
   var out = {};
   var last = sh.getLastRow();
   if (last < 2) return out;
-  var rows = sh.getRange(2, 1, last - 1, 7).getValues();
+  var rows = sh.getRange(2, 1, last - 1, 8).getValues();
   rows.forEach(function (r) {
-    if (dateKey_(r[1]) === dateStr && clean_(r[2]) === groupName) {
-      out[clean_(r[3])] = { status: clean_(r[4]), notes: clean_(r[5]) };
+    if (dateKey_(r[1]) === dateStr && clean_(r[2]) === type && clean_(r[3]) === groupName) {
+      out[clean_(r[4])] = { status: clean_(r[5]), notes: clean_(r[6]) };
     }
   });
   return out;
 }
 
 /**
- * Saves attendance for one date + group. Re-submitting the same date + group
+ * Saves attendance for one date + session type + group. Re-submitting the same combination
  * replaces the earlier entries, so corrections don't create duplicates.
  * records: [{name, status: "Yes"|"No"|"Late", notes}]
  */
-function submitAttendance(dateStr, groupName, records) {
+function submitAttendance(dateStr, groupName, records, type) {
   dateStr = clean_(dateStr);
+  type = clean_(type);
+  if (SESSION_TYPES.indexOf(type) < 0) throw new Error('Pick a session type.');
   groupName = clean_(groupName);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) throw new Error('Pick a valid date.');
   if (!groupName) throw new Error('Pick a group.');
@@ -179,21 +188,21 @@ function submitAttendance(dateStr, groupName, records) {
     var sh = sheet_(ATTENDANCE_SHEET);
     var last = sh.getLastRow();
     if (last >= 2) {
-      var vals = sh.getRange(2, 1, last - 1, 3).getValues();
+      var vals = sh.getRange(2, 1, last - 1, 4).getValues();
       for (var i = vals.length - 1; i >= 0; i--) {
-        if (dateKey_(vals[i][1]) === dateStr && clean_(vals[i][2]) === groupName) sh.deleteRow(i + 2);
+        if (dateKey_(vals[i][1]) === dateStr && clean_(vals[i][2]) === type && clean_(vals[i][3]) === groupName) sh.deleteRow(i + 2);
       }
     }
     var now = new Date();
     var who = '';
     try { who = Session.getActiveUser().getEmail(); } catch (e) {}
     var rows = records.map(function (r) {
-      return [now, dateStr, groupName, clean_(r.name), r.status,
+      return [now, dateStr, type, groupName, clean_(r.name), r.status,
               r.status === 'Yes' ? '' : clean_(r.notes), who];
     });
     var start = sh.getLastRow() + 1;
     sh.getRange(start, 2, rows.length, 1).setNumberFormat('@');
-    sh.getRange(start, 1, rows.length, 7).setValues(rows);
+    sh.getRange(start, 1, rows.length, 8).setValues(rows);
   } finally {
     lock.releaseLock();
   }
