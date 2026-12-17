@@ -45,6 +45,11 @@
   .submitbar { position:sticky; bottom:0; padding:10px 0; background:linear-gradient(transparent, #f6f8fa 30%); }
   .submitbar button { width:100%; padding:14px; font-size:17px; }
   #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#323232; color:#fff; padding:10px 16px; border-radius:8px; display:none; z-index:10; max-width:90%; }
+  .top .row { gap:6px; }
+  .top input, .top select { padding:8px 4px; font-size:15px; }
+  .top label { font-size:12px; white-space:nowrap; }
+  .top .row > div:has(#date) { flex:0 0 auto; }
+  @media (max-width:420px) { .top input, .top select { font-size:14px; padding:8px 2px; } #date::-webkit-calendar-picker-indicator { margin:0; padding:0; } }
   .hidden { display:none !important; }
   header { display:flex; justify-content:space-between; align-items:center; padding-top:calc(14px + env(safe-area-inset-top)); }
   header button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); font-size:14px; padding:6px 10px; }
@@ -76,19 +81,19 @@
 
   <!-- Pick date + group -->
   <div id="appUI">
-  <div class="card">
+  <div class="card top">
     <div class="row">
       <div><label for="date">Session date</label><input type="date" id="date"></div>
       <div><label for="stype">Session type</label><select id="stype">
         <option>Practice</option><option>S&amp;A</option><option>Tournament</option><option>Other</option>
       </select></div>
+      <div><label for="group">Group</label><select id="group"></select></div>
     </div>
     <div class="row" style="margin-top:8px">
       <div><label for="dMonth">Month</label><select id="dMonth"></select></div>
       <div style="flex:0.6"><label for="dDay">Day</label><select id="dDay"></select></div>
       <div style="flex:0.8"><label for="dYear">Year</label><select id="dYear"></select></div>
     </div>
-    <div style="margin-top:10px"><label for="group">Group</label><select id="group"></select></div>
     <div class="links">
       <button id="btnNew">+ New group</button>
       <button id="btnEdit">Edit this group</button>
