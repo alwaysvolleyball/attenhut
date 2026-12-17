@@ -23,7 +23,8 @@
   textarea { min-height:160px; font-family:inherit; }
   .row { display:flex; gap:10px; }
   .row > * { flex:1; }
-  button { font-size:15px; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  :root { color-scheme: light; }
+  button { font-size:15px; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; font-family:inherit; }
   button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
   button.danger { color:var(--no); border-color:var(--no); }
   button:disabled { opacity:.5; cursor:default; }
