@@ -390,8 +390,13 @@
       API = url; try { localStorage.setItem('apiUrl', url); } catch (e) {}
       setTimeout(function () { toast('Connected to your Sheet ✓'); }, 300);
     }
-    history.replaceState(null, '', location.pathname);
   })();
+  // Keep the connection in the address so "Add to Home Screen" carries it into the installed app
+  // (on iPhone the home-screen app has its own storage, separate from Safari).
+  function keepConnectInUrl() {
+    if (API && location.hash.indexOf('#connect=') !== 0) history.replaceState(null, '', location.pathname + '#connect=' + encodeURIComponent(API));
+  }
+  keepConnectInUrl();
   function showSetup(on) {
     if (on) setTimeout(showPhoneBox, 0);
     $('setup').classList.toggle('hidden', !on);
@@ -421,6 +426,7 @@
     call('ping', [], function () {
       $('btnConnect').disabled = false;
       localStorage.setItem('apiUrl', url);
+      keepConnectInUrl();
       toast('Connected to your Sheet ✓');
       showSetup(false); start();
     }).then(function () { $('btnConnect').disabled = false; });
