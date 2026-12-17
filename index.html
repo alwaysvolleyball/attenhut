@@ -231,8 +231,12 @@
     marks = {}; $('banner').style.display = 'none';
     if (!g) { render(); return; }
     localStorage.setItem('lastGroup', g);
-    $('list').innerHTML = '<div class="empty">Loading…</div>';
+    // Show the names right away; fill in any saved marks when the Sheet answers.
+    render();
+    var key = d + '|' + $('stype').value + '|' + g, touched = false;
+    loadAttendance.key = key; loadAttendance.touch = function () { touched = true; };
     call('getAttendance', [d, g, $('stype').value], function (saved) {
+      if (loadAttendance.key !== key || touched) return; // user moved on or already marking
       marks = saved || {};
       $('banner').style.display = Object.keys(marks).length ? 'block' : 'none';
       render();
@@ -269,6 +273,7 @@
   $('list').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-s]'); if (!b) return;
     var row = b.closest('.person'), name = groups[$('group').value][+row.dataset.i];
+    if (loadAttendance.touch) loadAttendance.touch();
     var s = b.dataset.s, m = marks[name] || (marks[name] = { status: '', notes: '' });
     m.status = (m.status === s) ? '' : s;          // tap again to clear
     row.querySelectorAll('.choices button').forEach(function (x) { x.classList.toggle('on', x.dataset.s === m.status); });
@@ -423,8 +428,13 @@
 
   function start() {
     var cached = localStorage.getItem('groups');
-    if (cached) { try { groups = JSON.parse(cached); fillGroups(); } catch (e) {} }
-    call('getGroups', [], function (g) { groups = g || {}; fillGroups(); loadAttendance(); });
+    var had = false;
+    if (cached) { try { groups = JSON.parse(cached); fillGroups(); loadAttendance(); had = true; } catch (e) {} }
+    call('getGroups', [], function (g) {
+      var changed = JSON.stringify(g || {}) !== JSON.stringify(groups);
+      groups = g || {}; fillGroups();
+      if (!had || changed) loadAttendance();
+    });
   }
 
   // ---- Stats screen ----
@@ -448,9 +458,15 @@
   $('sPeriod').onchange = drawStats;
   function loadHistory() {
     var g = $('sGroup').value;
-    $('sChart').innerHTML = '<div class="empty">Loading…</div>';
     if (!g) { histRows = []; drawStats(); return; }
-    call('history', [g], function (rows) { histRows = rows || []; drawStats(); });
+    var ck = 'hist:' + g, cached = null;
+    try { cached = JSON.parse(localStorage.getItem(ck)); } catch (e) {}
+    if (cached) { histRows = cached; drawStats(); $('sSummary').textContent += ' · updating…'; }
+    else $('sChart').innerHTML = '<div class="empty">Loading…</div>';
+    call('history', [g], function (rows) {
+      histRows = rows || []; drawStats();
+      try { localStorage.setItem(ck, JSON.stringify(histRows)); } catch (e) {}
+    });
   }
   function drawStats() {
     var type = $('sType').value, per = $('sPeriod').value, today = todayLocal(), from = '';

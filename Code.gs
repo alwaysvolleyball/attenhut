@@ -87,8 +87,11 @@ function setup() {
   return true;
 }
 
+var setupDone_ = false;
 function sheet_(name) {
-  setup();
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (sh && setupDone_) return sh;
+  setup(); setupDone_ = true; // only does work the first time or after an upgrade
   return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
 }
 
