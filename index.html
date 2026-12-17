@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AttenHut</title>
+<script src="qrcode.js" defer></script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a73e8">
 <link rel="icon" href="icon-192.png">
@@ -100,7 +101,13 @@
     </ol>
     <input id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec">
     <div class="links"><button class="primary" id="btnConnect">Connect</button><button id="btnCloseSetup">Close</button></div>
-    <div style="font-size:13px;color:var(--mute);margin-top:10px">On your phone, open this page and paste the same URL. Then add it to your home screen: iPhone: Share → Add to Home Screen. Android: ⋮ → Add to Home screen / Install app.</div>
+    <div id="phoneBox" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <h3 style="margin:0 0 6px;font-size:16px">Set up your phone in one step</h3>
+      <div style="font-size:14px;color:var(--mute)">Scan this with your phone's camera. It opens AttenHut already connected to your Sheet.</div>
+      <div id="qr" style="background:#fff;padding:10px;width:max-content;margin:10px 0;border-radius:8px"></div>
+      <div class="links"><button id="btnCopyLink">Copy phone link</button></div>
+      <div style="font-size:13px;color:var(--mute);margin-top:8px">Or text/email yourself the link. Keep it private: anyone with it can write to your Sheet. On the phone, add it to your home screen: iPhone: Share → Add to Home Screen. Android: ⋮ → Add to Home screen.</div>
+    </div>
   </div>
 
   <!-- Pick date + group -->
@@ -359,7 +366,29 @@
   try { if (localStorage.getItem('lastType')) $('stype').value = localStorage.getItem('lastType'); } catch (e) {}
 
   // Setup / settings
+  function phoneLink() { return location.origin + location.pathname + '#connect=' + encodeURIComponent(API); }
+  function showPhoneBox() {
+    var box = $('phoneBox'); box.classList.toggle('hidden', !API);
+    if (!API) return;
+    $('qr').innerHTML = '';
+    try { var q = qrcode(0, 'M'); q.addData(phoneLink()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); } catch (e) { $('qr').style.display = 'none'; }
+  }
+  $('btnCopyLink').onclick = function () {
+    navigator.clipboard.writeText(phoneLink()).then(function () { toast('Phone link copied ✓'); }, function () { prompt('Copy this link:', phoneLink()); });
+  };
+  // Opening a phone link (#connect=...) saves the Sheet URL on this device
+  (function () {
+    var m = /#connect=([^&]+)/.exec(location.hash);
+    if (!m) return;
+    var url = decodeURIComponent(m[1]);
+    if (/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(url)) {
+      API = url; try { localStorage.setItem('apiUrl', url); } catch (e) {}
+      setTimeout(function () { toast('Connected to your Sheet ✓'); }, 300);
+    }
+    history.replaceState(null, '', location.pathname);
+  })();
   function showSetup(on) {
+    if (on) setTimeout(showPhoneBox, 0);
     $('setup').classList.toggle('hidden', !on);
     $('appUI').classList.toggle('hidden', on);
     $('btnCloseSetup').classList.toggle('hidden', !API);

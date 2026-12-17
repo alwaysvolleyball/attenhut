@@ -1,6 +1,6 @@
 // Keeps the app shell available so it opens fast; always tries the network first.
-var CACHE = 'attendance-v2';
-var FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+var CACHE = 'attendance-v3';
+var FILES = ['./', 'index.html', 'qrcode.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
   self.skipWaiting();
