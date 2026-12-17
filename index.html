@@ -390,11 +390,17 @@
   function showSetup(on) {
     if (on) setTimeout(showPhoneBox, 0);
     $('setup').classList.toggle('hidden', !on);
+    $('statsUI').classList.add('hidden'); $('btnStats').textContent = 'Stats';
+    $('btnSettings').textContent = on && API ? 'Home' : 'Settings';
+    window.scrollTo(0, 0);
     $('appUI').classList.toggle('hidden', on);
     $('btnCloseSetup').classList.toggle('hidden', !API);
     $('apiUrl').value = API;
   }
-  $('btnSettings').onclick = function () { showSetup(true); };
+  $('btnSettings').onclick = function () {
+    var open = !$('setup').classList.contains('hidden');
+    if (open && API) showSetup(false); else showSetup(true);
+  };
   $('btnCloseSetup').onclick = function () { showSetup(false); };
   $('btnCopyCode').onclick = function () {
     fetch('Code.gs').then(function (r) { return r.text(); }).then(function (code) {
@@ -425,6 +431,7 @@
   var histRows = [];
   function showStats(on) {
     $('statsUI').classList.toggle('hidden', !on);
+    $('setup').classList.add('hidden'); $('btnSettings').textContent = 'Settings';
     $('appUI').classList.toggle('hidden', on);
     $('btnStats').textContent = on ? 'Take attendance' : 'Stats';
     if (on) {
