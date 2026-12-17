@@ -55,6 +55,21 @@
   .top .datebar select { border:0; border-radius:0; width:auto; -webkit-appearance:none; appearance:none; text-align:center; padding:8px 7px; background:transparent; }
   .top .datebar select + select { border-left:1px solid var(--line); }
   @media (max-width:420px) { .top select { font-size:14px; padding:8px 2px; } .top .datebar select { padding:8px 5px; } }
+  .statsbar { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--line); cursor:default; }
+  .statsbar:first-child { border-top:none; }
+  .statsbar .sn { flex:0 0 38%; font-weight:600; font-size:14px; overflow-wrap:anywhere; }
+  .track { flex:1; display:flex; gap:2px; height:22px; background:var(--bg); border-radius:4px; overflow:hidden; }
+  .seg { height:100%; color:#fff; font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap; }
+  .seg.Yes { background:#1e8e3e; } .seg.Late { background:#f29900; color:#202124; } .seg.No { background:#d93025; }
+  .seg:last-child { border-radius:0 4px 4px 0; }
+  .pct { flex:0 0 42px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--mute); margin:6px 0 4px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  #tip { position:fixed; pointer-events:none; background:#202124; color:#fff; font-size:13px; padding:6px 9px; border-radius:6px; display:none; z-index:20; white-space:nowrap; }
+  details summary { cursor:pointer; color:var(--mute); font-size:14px; margin-top:10px; }
+  .stable { width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  .stable th, .stable td { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; }
+  .stable th:first-child, .stable td:first-child { text-align:left; }
   .hidden { display:none !important; }
   header { display:flex; justify-content:space-between; align-items:center; padding-top:calc(14px + env(safe-area-inset-top)); }
   header button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6); font-size:14px; padding:6px 10px; }
@@ -67,7 +82,7 @@
 </style>
 </head>
 <body>
-<header><span>AttenHut</span><span class="hbtns"><button id="btnTheme" aria-label="Switch light or dark mode" title="Light / dark mode"></button><button id="btnSettings">Settings</button></span></header>
+<header><span>AttenHut</span><span class="hbtns"><button id="btnStats" aria-label="Attendance stats">Stats</button><button id="btnTheme" aria-label="Switch light or dark mode" title="Light / dark mode"></button><button id="btnSettings">Settings</button></span></header>
 <main>
 
   <!-- One-time setup -->
@@ -131,8 +146,26 @@
 
   <div class="submitbar"><button class="primary" id="btnSubmit">Submit attendance</button></div>
   </div>
+  <div id="statsUI" class="hidden">
+    <div class="card top">
+      <div class="row">
+        <div><label for="sGroup">Group</label><select id="sGroup"></select></div>
+        <div><label for="sType">Session type</label><select id="sType"><option value="">All</option><option>Practice</option><option>S&amp;A</option><option>Tournament</option><option>Other</option></select></div>
+        <div><label for="sPeriod">Period</label><select id="sPeriod"><option value="all">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="year">This year</option></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 2px;font-size:18px" id="sTitle">Attendance by athlete</h3>
+      <div class="summary" id="sSummary" style="margin:0"></div>
+      <div class="legend"><span><i style="background:#1e8e3e"></i>Yes</span><span><i style="background:#f29900"></i>Late</span><span><i style="background:#d93025"></i>No</span><span>% = Yes + Late out of sessions marked</span></div>
+      <div id="sChart"></div>
+      <details><summary>Show as table</summary><table class="stable" id="sTable"></table></details>
+    </div>
+    <button id="btnBack" style="width:100%;padding:12px">← Back to attendance</button>
+  </div>
 </main>
 <div id="toast"></div>
+<div id="tip"></div>
 
 <script>
   var groups = {};          // { group: [names] }
@@ -151,13 +184,13 @@
   var API = localStorage.getItem('apiUrl') || '';
   var argNames = {
     getGroups: [], getAttendance: ['date', 'group', 'type'], saveGroup: ['group', 'names', 'oldName'],
-    deleteGroup: ['group'], submit: ['date', 'group', 'records', 'type'], ping: []
+    deleteGroup: ['group'], history: ['group'], submit: ['date', 'group', 'records', 'type'], ping: []
   };
   var fnMap = { submitAttendance: 'submit' };
   function call(fn, args, ok) {
     var action = fnMap[fn] || fn, p = { action: action };
     (argNames[action] || []).forEach(function (k, i) { p[k] = args[i]; });
-    var req = (action === 'getGroups' || action === 'getAttendance' || action === 'ping')
+    var req = (action === 'getGroups' || action === 'getAttendance' || action === 'history' || action === 'ping')
       ? fetch(API + '?' + new URLSearchParams(p).toString())
       : fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) });
     return req.then(function (r) { return r.json(); })
@@ -354,6 +387,74 @@
     if (cached) { try { groups = JSON.parse(cached); fillGroups(); } catch (e) {} }
     call('getGroups', [], function (g) { groups = g || {}; fillGroups(); loadAttendance(); });
   }
+
+  // ---- Stats screen ----
+  var histRows = [];
+  function showStats(on) {
+    $('statsUI').classList.toggle('hidden', !on);
+    $('appUI').classList.toggle('hidden', on);
+    $('btnStats').textContent = on ? 'Take attendance' : 'Stats';
+    if (on) {
+      $('sGroup').innerHTML = $('group').innerHTML;
+      $('sGroup').value = $('group').value;
+      loadHistory();
+    }
+    window.scrollTo(0, 0);
+  }
+  $('btnStats').onclick = function () { showStats($('statsUI').classList.contains('hidden')); };
+  $('btnBack').onclick = function () { showStats(false); };
+  $('sGroup').onchange = loadHistory;
+  $('sType').onchange = drawStats;
+  $('sPeriod').onchange = drawStats;
+  function loadHistory() {
+    var g = $('sGroup').value;
+    $('sChart').innerHTML = '<div class="empty">Loading…</div>';
+    if (!g) { histRows = []; drawStats(); return; }
+    call('history', [g], function (rows) { histRows = rows || []; drawStats(); });
+  }
+  function drawStats() {
+    var type = $('sType').value, per = $('sPeriod').value, today = todayLocal(), from = '';
+    if (per === 'year') from = today.slice(0, 4) + '-01-01';
+    else if (per !== 'all') { var d = new Date(); d.setDate(d.getDate() - +per); from = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    var rows = histRows.filter(function (r) { return (!type || r[1] === type) && (!from || r[0] >= from); });
+    var sessions = {}, by = {};
+    (groups[$('sGroup').value] || []).forEach(function (n) { by[n] = { Yes: 0, Late: 0, No: 0 }; });
+    rows.forEach(function (r) {
+      sessions[r[0] + '|' + r[1]] = 1;
+      var c = by[r[2]] || (by[r[2]] = { Yes: 0, Late: 0, No: 0 });
+      if (c[r[3]] !== undefined) c[r[3]]++;
+    });
+    var nSes = Object.keys(sessions).length;
+    var list = Object.keys(by).map(function (n) {
+      var c = by[n], t = c.Yes + c.Late + c.No;
+      return { n: n, c: c, t: t, pct: t ? Math.round((c.Yes + c.Late) / t * 100) : null };
+    }).sort(function (a, b) { return (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || a.n.localeCompare(b.n); });
+    $('sSummary').textContent = nSes + ' session' + (nSes === 1 ? '' : 's') + (type ? ' · ' + type : '') + ' · ' + $('sPeriod').selectedOptions[0].text;
+    if (!nSes) { $('sChart').innerHTML = '<div class="empty">No attendance saved for this selection yet.</div>'; $('sTable').innerHTML = ''; return; }
+    $('sChart').innerHTML = list.map(function (a, i) {
+      var segs = ['Yes', 'Late', 'No'].filter(function (k) { return a.c[k]; }).map(function (k) {
+        var w = a.c[k] / nSes * 100;
+        return '<div class="seg ' + k + '" style="width:' + w + '%">' + (w >= 9 ? a.c[k] : '') + '</div>';
+      }).join('');
+      return '<div class="statsbar" data-i="' + i + '"><div class="sn">' + esc(a.n) + '</div><div class="track">' + segs + '</div><div class="pct">' + (a.pct === null ? '–' : a.pct + '%') + '</div></div>';
+    }).join('');
+    $('sTable').innerHTML = '<tr><th>Athlete</th><th>Yes</th><th>Late</th><th>No</th><th>Marked</th><th>%</th></tr>' + list.map(function (a) {
+      return '<tr><td>' + esc(a.n) + '</td><td>' + a.c.Yes + '</td><td>' + a.c.Late + '</td><td>' + a.c.No + '</td><td>' + a.t + ' of ' + nSes + '</td><td>' + (a.pct === null ? '–' : a.pct + '%') + '</td></tr>';
+    }).join('');
+    $('sChart')._list = list; $('sChart')._n = nSes;
+  }
+  function tipFor(e) {
+    var row = e.target.closest && e.target.closest('.statsbar'), tip = $('tip');
+    if (!row) { tip.style.display = 'none'; return; }
+    var a = $('sChart')._list[+row.dataset.i];
+    tip.textContent = a.n + ': ' + a.c.Yes + ' yes · ' + a.c.Late + ' late · ' + a.c.No + ' no · ' + a.t + ' of ' + $('sChart')._n + ' marked';
+    tip.style.display = 'block';
+    var x = Math.min(e.clientX + 12, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = (e.clientY - 40) + 'px';
+  }
+  $('sChart').addEventListener('mousemove', tipFor);
+  $('sChart').addEventListener('click', tipFor);
+  $('sChart').addEventListener('mouseleave', function () { $('tip').style.display = 'none'; });
 
   // Light / dark toggle (top right)
   var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';

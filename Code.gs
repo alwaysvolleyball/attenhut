@@ -46,6 +46,7 @@ function handle_(p) {
       case 'getAttendance': result = getAttendance(p.date, p.group, p.type); break;
       case 'saveGroup':     result = saveGroup(p.group, p.names, p.oldName); break;
       case 'deleteGroup':   result = deleteGroup(p.group); break;
+      case 'history':       result = getHistory(p.group); break;
       case 'submit':        result = submitAttendance(p.date, p.group, p.records, p.type); break;
       case 'ping':          setup(); result = 'ok'; break;
       default: throw new Error('Unknown action');
@@ -227,4 +228,15 @@ function submitAttendance(dateStr, groupName, records, type) {
     lock.releaseLock();
   }
   return { saved: records.length };
+}
+
+/** All saved attendance for one group: [[date, type, name, status], ...] for the Stats screen. */
+function getHistory(groupName) {
+  groupName = clean_(groupName);
+  var sh = sheet_(ATTENDANCE_SHEET);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 8).getValues()
+    .filter(function (r) { return clean_(r[3]) === groupName; })
+    .map(function (r) { return [dateKey_(r[1]), clean_(r[2]), clean_(r[4]), clean_(r[5])]; });
 }
