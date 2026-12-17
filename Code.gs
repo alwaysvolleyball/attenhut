@@ -9,22 +9,22 @@
 
 var GROUPS_SHEET = 'Groups';
 var ATTENDANCE_SHEET = 'Attendance';
-var DEFAULT_GROUP = 'U14 Girls';
+var DEFAULT_GROUP = 'Cougars 2027';
 var DEFAULT_ROSTER = [
-  'Dalilah Carlsonsosa',
-  'Olivia Severson',
+  'Abby Dennis',
   'Celine Xue',
+  'Dalilah Carlsonsosa',
+  'Ella Tchoi',
+  'Ghalla Albalooshi',
+  'Juliette Lafleur',
   'Leilah Birth',
   'Maya Tam',
-  'Abby Dennis',
-  'Peyton Hystek',
-  'Juliette Lafleur',
-  'Ella Tchoi',
-  'Ghalla Albaloo',
+  'Olivia Da Luz',
+  'Olivia Severson',
   'Pearl Monds',
+  'Peyton Hystek',
   'Raha Afshar',
-  'Wakana Yoshihi',
-  'Olivia da Luz'
+  'Wakana Yoshihiro'
 ];
 
 /** The phone app talks to this script. Reads use GET, changes use POST. */
