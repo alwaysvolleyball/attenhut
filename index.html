@@ -179,7 +179,7 @@
   }
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.style.display = 'block';
-    clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 4000);
+    clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, msg.length > 90 ? 9000 : 4000);
   }
   var API = localStorage.getItem('apiUrl') || '';
   var argNames = {
@@ -198,6 +198,10 @@
       .catch(function (e) {
         var msg = (e && e.message) || String(e);
         if (/Failed to fetch|NetworkError|JSON|Load failed/i.test(msg)) msg = "Couldn't reach your Google Sheet. Check your internet, or the URL in Settings.";
+        if (/Unknown action/i.test(msg)) {
+          msg = 'Your Sheet code is out of date. Open Settings → Copy Sheet code, paste it in Apps Script, then Deploy → Manage deployments → ✏️ → New version.';
+          if (action === 'history') $('sChart').innerHTML = '<div class="empty">' + msg + '</div>';
+        }
         toast('Error: ' + msg); setBusy(false);
       });
   }
